@@ -1,0 +1,215 @@
+<Window
+    x:Class="NovaPlayer.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:NovaPlayer">
+
+    <Grid x:Name="Root" AllowDrop="True" DragOver="Root_DragOver" Drop="Root_Drop"
+          PointerWheelChanged="Root_Wheel">
+        <Grid.Resources>
+            <Style x:Key="PillButton" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="18" />
+                <Setter Property="Width" Value="40" />
+                <Setter Property="Height" Value="38" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="IsTabStop" Value="False" />
+            </Style>
+        </Grid.Resources>
+
+        <!-- ===== Видео ===== -->
+        <MediaPlayerElement x:Name="Player" AreTransportControlsEnabled="False" Stretch="Uniform"
+                            Background="Black" Visibility="Collapsed" />
+
+        <!-- Слой кликов: клик = пауза, двойной клик = полный экран -->
+        <Grid x:Name="ClickLayer" Background="Transparent" Tapped="ClickLayer_Tapped" DoubleTapped="ClickLayer_DoubleTapped" />
+
+        <!-- ===== Приветствие ===== -->
+        <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16"
+                    IsHitTestVisible="False">
+            <Border Width="120" Height="120" CornerRadius="32" HorizontalAlignment="Center">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#2E2696" Offset="0" />
+                        <GradientStop Color="#7C3AED" Offset="0.4" />
+                        <GradientStop Color="#EC4899" Offset="0.8" />
+                        <GradientStop Color="#FB923C" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+                <FontIcon Glyph="&#xE768;" FontSize="52" Foreground="White" />
+            </Border>
+            <TextBlock Text="Nova Player" Style="{StaticResource TitleTextBlockStyle}" HorizontalAlignment="Center" />
+            <TextBlock Text="Перетащите видео в окно или нажмите Ctrl+O" Opacity="0.7" HorizontalAlignment="Center" />
+            <TextBlock Text="MP4 · MKV · AVI · MOV · WEBM · WMV · M4V · FLV · TS · 3GP" Opacity="0.4"
+                       Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Center" />
+        </StackPanel>
+
+        <ProgressRing x:Name="Ring" Width="56" Height="56" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      IsActive="False" Visibility="Collapsed" IsHitTestVisible="False" />
+
+        <!-- ===== Панели управления (автоскрытие) ===== -->
+        <Grid x:Name="Chrome">
+            <Grid.OpacityTransition>
+                <ScalarTransition Duration="0:0:0.25" />
+            </Grid.OpacityTransition>
+
+            <!-- Верхняя панель / область перетаскивания окна -->
+            <Grid x:Name="TopBar" VerticalAlignment="Top" Height="64" Padding="16,0,150,0" ColumnSpacing="10">
+                <Grid.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#B3000000" Offset="0" />
+                        <GradientStop Color="#00000000" Offset="1" />
+                    </LinearGradientBrush>
+                </Grid.Background>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Image x:Name="AppLogo" Width="22" Height="22" VerticalAlignment="Top" Margin="0,13,0,0" />
+                <TextBlock x:Name="TitleText" Grid.Column="1" Text="Nova Player" VerticalAlignment="Top" Margin="0,14,0,0"
+                           Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="0,8,0,0">
+                    <Button Style="{StaticResource PillButton}" Click="Pin_Click" ToolTipService.ToolTip="Поверх всех окон">
+                        <FontIcon x:Name="PinIcon" Glyph="&#xE718;" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource PillButton}" Click="Pip_Click" ToolTipService.ToolTip="Мини-окно (картинка в картинке)">
+                        <FontIcon Glyph="&#xE8A7;" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource PillButton}" Click="Playlist_Click" ToolTipService.ToolTip="Список файлов">
+                        <FontIcon Glyph="&#xE8FD;" FontSize="15" />
+                    </Button>
+                    <Button Style="{StaticResource PillButton}" ToolTipService.ToolTip="Ещё">
+                        <FontIcon Glyph="&#xE712;" FontSize="15" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuFlyoutItem Text="Открыть файл…  Ctrl+O" Click="OpenFile_Click" />
+                                <MenuFlyoutItem Text="Показать в папке" Click="Explorer_Click" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Text="Сделать основным плеером для видео" Click="Associate_Click" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- Плейлист -->
+            <Border x:Name="PlaylistPanel" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                    Width="320" Margin="0,72,16,150" CornerRadius="14" Padding="8" BorderThickness="1"
+                    Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}">
+                <Grid RowSpacing="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="PlaylistTitle" Text="Список" Margin="10,6,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ListView x:Name="Playlist" Grid.Row="1" SelectionChanged="Playlist_SelectionChanged">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:MediaEntry">
+                                <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" Padding="0,8" />
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </Grid>
+            </Border>
+
+            <!-- Нижняя плавающая панель -->
+            <Border x:Name="ControlPanel" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" MaxWidth="940"
+                    Margin="24,0,24,24" Padding="18,10,18,12" CornerRadius="20" BorderThickness="1"
+                    Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}">
+                <Grid RowSpacing="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Перемотка -->
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" MinWidth="44" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" MinWidth="44" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="TimeText" Text="0:00" VerticalAlignment="Center" Opacity="0.85"
+                                   Style="{StaticResource CaptionTextBlockStyle}" />
+                        <Slider x:Name="SeekSlider" Grid.Column="1" Minimum="0" Maximum="1" IsThumbToolTipEnabled="False"
+                                IsTabStop="False" ValueChanged="SeekSlider_ValueChanged" />
+                        <TextBlock x:Name="DurationText" Grid.Column="2" Text="0:00" VerticalAlignment="Center" Opacity="0.85"
+                                   HorizontalTextAlignment="Right" Style="{StaticResource CaptionTextBlockStyle}" />
+                    </Grid>
+
+                    <!-- Кнопки -->
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <Button Style="{StaticResource PillButton}" Click="Mute_Click" ToolTipService.ToolTip="Звук (M)">
+                                <FontIcon x:Name="VolIcon" Glyph="&#xE767;" FontSize="16" />
+                            </Button>
+                            <Slider x:Name="VolumeSlider" Width="100" Minimum="0" Maximum="100" Value="80"
+                                    IsTabStop="False" ValueChanged="VolumeSlider_ValueChanged" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Button Style="{StaticResource PillButton}" Click="Prev_Click" ToolTipService.ToolTip="Предыдущее (P)">
+                                <FontIcon Glyph="&#xE892;" FontSize="16" />
+                            </Button>
+                            <Button Style="{StaticResource PillButton}" Click="Back10_Click" ToolTipService.ToolTip="−10 секунд (J)">
+                                <TextBlock Text="−10" FontSize="13" />
+                            </Button>
+                            <Button Style="{StaticResource AccentButtonStyle}" Width="50" Height="50" CornerRadius="25" Padding="0"
+                                    IsTabStop="False" Click="PlayPause_Click" ToolTipService.ToolTip="Пауза / воспроизведение (Пробел)">
+                                <FontIcon x:Name="PlayIcon" Glyph="&#xE768;" FontSize="20" />
+                            </Button>
+                            <Button Style="{StaticResource PillButton}" Click="Fwd10_Click" ToolTipService.ToolTip="+10 секунд (L)">
+                                <TextBlock Text="+10" FontSize="13" />
+                            </Button>
+                            <Button Style="{StaticResource PillButton}" Click="Next_Click" ToolTipService.ToolTip="Следующее (N)">
+                                <FontIcon Glyph="&#xE893;" FontSize="16" />
+                            </Button>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                            <Button Style="{StaticResource PillButton}" Width="52" ToolTipService.ToolTip="Скорость ( [ и ] )">
+                                <TextBlock x:Name="SpeedText" Text="1×" />
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="TopEdgeAlignedRight">
+                                        <MenuFlyoutItem Text="0.5×" Tag="0.5" Click="Speed_Click" />
+                                        <MenuFlyoutItem Text="0.75×" Tag="0.75" Click="Speed_Click" />
+                                        <MenuFlyoutItem Text="1× (обычная)" Tag="1" Click="Speed_Click" />
+                                        <MenuFlyoutItem Text="1.25×" Tag="1.25" Click="Speed_Click" />
+                                        <MenuFlyoutItem Text="1.5×" Tag="1.5" Click="Speed_Click" />
+                                        <MenuFlyoutItem Text="2×" Tag="2" Click="Speed_Click" />
+                                        <MenuFlyoutItem Text="3×" Tag="3" Click="Speed_Click" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                            <Button Style="{StaticResource PillButton}" Click="Tracks_Click"
+                                    ToolTipService.ToolTip="Звуковые дорожки и субтитры">
+                                <TextBlock Text="CC" FontWeight="SemiBold" />
+                            </Button>
+                            <Button x:Name="LoopButton" Style="{StaticResource PillButton}" Click="Loop_Click"
+                                    ToolTipService.ToolTip="Повтор">
+                                <FontIcon x:Name="LoopIcon" Glyph="&#xE8EE;" FontSize="16" />
+                            </Button>
+                            <Button Style="{StaticResource PillButton}" Click="Fullscreen_Click" ToolTipService.ToolTip="Полный экран (F)">
+                                <FontIcon x:Name="FullscreenIcon" Glyph="&#xE740;" FontSize="16" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <InfoBar x:Name="ToastBar" Severity="Informational" IsClosable="False"
+                 HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,72,0,0" MaxWidth="480" />
+    </Grid>
+</Window>
